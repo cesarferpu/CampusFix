@@ -441,10 +441,6 @@ We also worked together on planning, putting the different parts together, testi
 
 ChatGPT (OpenAI) was used as a support tool during the project. It helped with understanding requirements, discussing implementation options, reviewing code and solving errors.
 
-## Git repository
-
-The source ZIP contains the project files but does not include the `.git` directory or commit history. The shared Git repository or its history should therefore be provided separately if the teacher needs to review the development history and each member's contributions.
-
 ## Stopping the application
 
 To stop the database:
