@@ -1,0 +1,718 @@
+openapi: 3.0.3
+info:
+  title: CampusFix REST API
+  version: 1.0.0
+  description: |
+    REST API for the CampusFix university maintenance request application.
+    Protected endpoints use a JWT bearer token returned by POST /api/auth/login.
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+
+tags:
+  - name: Health
+  - name: Authentication
+  - name: Buildings
+  - name: Maintenance requests
+  - name: Comments
+  - name: Users
+  - name: Notifications
+
+paths:
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Check API status
+      security: []
+      responses:
+        '200':
+          description: API is running.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  application:
+                    type: string
+                    example: CampusFix API
+
+  /api/auth/login:
+    post:
+      tags: [Authentication]
+      summary: Log in
+      description: Returns a JWT token and basic user information.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: Login successful.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: Email or password is missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Email or password is incorrect.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/buildings:
+    get:
+      tags: [Buildings]
+      summary: List buildings
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Buildings and their rooms.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Building'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Buildings]
+      summary: Create a building
+      description: ADMIN only.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBuildingInput'
+      responses:
+        '201':
+          description: Building created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Building'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/buildings/{buildingId}/rooms:
+    parameters:
+      - $ref: '#/components/parameters/BuildingId'
+    get:
+      tags: [Buildings]
+      summary: List rooms in a building
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Rooms in the selected building.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Room'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Building not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Buildings]
+      summary: Create a room
+      description: ADMIN only.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoomInput'
+      responses:
+        '201':
+          description: Room created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Room'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Building not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/requests:
+    get:
+      tags: [Maintenance requests]
+      summary: List maintenance requests
+      description: |
+        REQUESTER users see their own requests, TECHNICIAN users see requests assigned to them,
+        and ADMIN users see all requests. Optional filters are status and category.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/RequestStatus'
+        - name: category
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/RequestCategory'
+      responses:
+        '200':
+          description: Requests available to the current user.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MaintenanceRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Maintenance requests]
+      summary: Create a maintenance request
+      description: REQUESTER and ADMIN only. The requester is taken from the authenticated token.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRequestInput'
+      responses:
+        '201':
+          description: Request created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/requests/{requestId}:
+    parameters:
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags: [Maintenance requests]
+      summary: Get request details
+      description: The user must be allowed to access the selected request.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Request details, including comments.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Request not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/requests/{requestId}/status:
+    parameters:
+      - $ref: '#/components/parameters/RequestId'
+    patch:
+      tags: [Maintenance requests]
+      summary: Change request status
+      description: |
+        TECHNICIAN and ADMIN only. A technician can only change the status of a request
+        assigned to them. A successful change also sends an SSE notification.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateStatusInput'
+      responses:
+        '200':
+          description: Request updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Request not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/requests/{requestId}/assign:
+    parameters:
+      - $ref: '#/components/parameters/RequestId'
+    patch:
+      tags: [Maintenance requests]
+      summary: Assign a technician
+      description: ADMIN only. The selected user must have the TECHNICIAN role.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignRequestInput'
+      responses:
+        '200':
+          description: Request assigned. Its status is set to ASSIGNED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Request not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/requests/{requestId}/comments:
+    parameters:
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags: [Comments]
+      summary: List comments for a request
+      description: The user must be allowed to access the selected request.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Comments for the request.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Request not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Comments]
+      summary: Add a comment to a request
+      description: The user must be allowed to access the selected request.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCommentInput'
+      responses:
+        '201':
+          description: Comment created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Request not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/technicians:
+    get:
+      tags: [Users]
+      summary: List technicians
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of users with the TECHNICIAN role.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Technician'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/notifications:
+    get:
+      tags: [Notifications]
+      summary: Open an SSE notification connection
+      description: |
+        Opens a long-lived Server-Sent Events connection. The request must include a JWT
+        bearer token. The server first sends a connected event and later sends
+        request-status-updated events when an accessible request is assigned or its status changes.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: SSE event stream.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: |
+                event: connected
+                data: {"message":"Connected to CampusFix notifications"}
+
+                event: request-status-updated
+                data: {"id":1,"title":"Projector not working","status":"RESOLVED"}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    BuildingId:
+      name: buildingId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    RequestId:
+      name: requestId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+
+  responses:
+    BadRequest:
+      description: Invalid input or request parameters.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication is required or the token is invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: The user does not have permission to perform this operation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+      required: [error]
+
+    UserRole:
+      type: string
+      enum: [REQUESTER, TECHNICIAN, ADMIN]
+
+    RequestCategory:
+      type: string
+      enum: [ELECTRICITY, PLUMBING, CLEANING, FURNITURE, OTHER]
+
+    RequestPriority:
+      type: string
+      enum: [LOW, NORMAL, HIGH]
+
+    RequestStatus:
+      type: string
+      enum: [SUBMITTED, ASSIGNED, IN_PROGRESS, RESOLVED]
+
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    LoginResponse:
+      type: object
+      required: [message, token, user]
+      properties:
+        message:
+          type: string
+          example: Login successful
+        token:
+          type: string
+          description: JWT token for protected endpoints.
+        user:
+          $ref: '#/components/schemas/User'
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/UserRole'
+
+    Technician:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+
+    Building:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        address:
+          type: string
+          nullable: true
+        rooms:
+          type: array
+          items:
+            $ref: '#/components/schemas/Room'
+
+    Room:
+      type: object
+      properties:
+        id:
+          type: integer
+        number:
+          type: string
+        floor:
+          type: integer
+          nullable: true
+        buildingId:
+          type: integer
+
+    MaintenanceRequest:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          $ref: '#/components/schemas/RequestCategory'
+        priority:
+          $ref: '#/components/schemas/RequestPriority'
+        status:
+          $ref: '#/components/schemas/RequestStatus'
+        roomId:
+          type: integer
+        requesterId:
+          type: integer
+        assignedToId:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        room:
+          allOf:
+            - $ref: '#/components/schemas/Room'
+          nullable: true
+        requester:
+          $ref: '#/components/schemas/User'
+        assignedTo:
+          allOf:
+            - $ref: '#/components/schemas/User'
+          nullable: true
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+        _count:
+          type: object
+          properties:
+            comments:
+              type: integer
+
+    Comment:
+      type: object
+      properties:
+        id:
+          type: integer
+        content:
+          type: string
+        requestId:
+          type: integer
+        authorId:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        author:
+          $ref: '#/components/schemas/User'
+
+    CreateBuildingInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        address:
+          type: string
+          maxLength: 200
+
+    CreateRoomInput:
+      type: object
+      required: [number]
+      properties:
+        number:
+          type: string
+          minLength: 1
+          maxLength: 30
+        floor:
+          type: integer
+
+    CreateRequestInput:
+      type: object
+      required: [title, description, category, roomId]
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 120
+        description:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        category:
+          $ref: '#/components/schemas/RequestCategory'
+        priority:
+          $ref: '#/components/schemas/RequestPriority'
+        roomId:
+          type: integer
+          minimum: 1
+
+    UpdateStatusInput:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/RequestStatus'
+
+    AssignRequestInput:
+      type: object
+      required: [assignedToId]
+      properties:
+        assignedToId:
+          type: integer
+          minimum: 1
+
+    CreateCommentInput:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 1000
